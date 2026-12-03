@@ -477,6 +477,36 @@ namespace ReAdmin
                         result = true;
                         break;
                     }
+                    case "mail":
+                    {
+                        // Neue Mail in Outlook (klassisch) mit Anhängen öffnen; gesendet wird von Hand
+                        var files = new List<string>();
+                        var en = Get(m, "files") as IEnumerable;
+                        if (en != null) foreach (var p in en) { string f = FullPath(p); if (File.Exists(f)) files.Add(f); }
+                        bool outlook = false;
+                        try
+                        {
+                            Type t = Type.GetTypeFromProgID("Outlook.Application");
+                            if (t != null)
+                            {
+                                object app = Activator.CreateInstance(t);
+                                object mail = t.InvokeMember("CreateItem", BindingFlags.InvokeMethod, null, app, new object[] { 0 });
+                                Type mt = mail.GetType();
+                                mt.InvokeMember("To", BindingFlags.SetProperty, null, mail, new object[] { Convert.ToString(Get(m, "to")) ?? "" });
+                                mt.InvokeMember("Subject", BindingFlags.SetProperty, null, mail, new object[] { Convert.ToString(Get(m, "subject")) ?? "" });
+                                mt.InvokeMember("Body", BindingFlags.SetProperty, null, mail, new object[] { Convert.ToString(Get(m, "body")) ?? "" });
+                                object att = mt.InvokeMember("Attachments", BindingFlags.GetProperty, null, mail, null);
+                                foreach (var f in files) att.GetType().InvokeMember("Add", BindingFlags.InvokeMethod, null, att, new object[] { f });
+                                mt.InvokeMember("Display", BindingFlags.InvokeMethod, null, mail, new object[] { false });
+                                outlook = true;
+                            }
+                        }
+                        catch { outlook = false; }
+                        if (!outlook && files.Count > 0)
+                            Process.Start("explorer.exe", "/select,\"" + files[0] + "\"");
+                        result = new Dictionary<string, object> { { "outlook", outlook }, { "files", files.Count } };
+                        break;
+                    }
                     case "openFolder":
                         Process.Start("explorer.exe", "\"" + folder + "\"");
                         result = true;
